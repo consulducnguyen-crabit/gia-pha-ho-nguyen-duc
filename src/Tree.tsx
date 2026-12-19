@@ -5,6 +5,7 @@ import { db } from "./firebase";
 import { useAdminView } from "./adminView";
 import { PersonEdit } from "./PersonEdit";
 import { MemberList } from "./MemberList";
+import { KinshipDialog } from "./KinshipDialog";
 import { PersonNameLink } from "./PersonNameLink";
 import { PersonDelete } from "./PersonDelete";
 import { PersonAdd, PersonPropose } from "./PersonAdd";
@@ -361,6 +362,8 @@ function TreeView({
   const [branch, setBranch] = useState("");
   const [query, setQuery] = useState("");
   const [showExternal, setShowExternal] = useState(false);
+  const [kinshipOpen, setKinshipOpen] = useState(false);
+  const kinshipButton = useRef<HTMLButtonElement>(null);
   const start = useMemo(() => {
     const b = index.snapshot.branches.find((x) => x.code === branch);
     return b?.founderId ?? index.root;
@@ -463,8 +466,21 @@ function TreeView({
         <div className="tree-actions">
           <button onClick={expandAll}>Mở rộng tất cả</button>
           <button onClick={() => setExpanded(new Set())}>Thu gọn tất cả</button>
+          <button ref={kinshipButton} onClick={() => setKinshipOpen(true)}>
+            Xưng hô
+          </button>
         </div>
       </div>
+      {/* Đặt ngoài hàng công cụ để không nhận kiểu chữ của .tree-toolbar label. */}
+      {kinshipOpen && (
+        <KinshipDialog
+          index={index}
+          onClose={() => {
+            setKinshipOpen(false);
+            kinshipButton.current?.focus();
+          }}
+        />
+      )}
       <TreeHead title="Cây gia phả" />
       <p className="tree-summary">
         {clanCount} thành viên thuộc dòng họ, {maxGeneration} đời. Bấm tên để

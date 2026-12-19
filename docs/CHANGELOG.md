@@ -1,3 +1,9 @@
+# Xưng hô giữa hai người — 2026-12-19
+
+- Trang Cây gia phả (tab "Sơ đồ cây") thêm nút "Xưng hô": chọn hai người có gợi ý khi gõ, hiện "A gọi B là X, xưng Y" theo nếp miền Bắc, kèm căn cứ và ghi chú. Tính trên trình duyệt; không đổi `firestore.rules`, schema hay dữ liệu.
+- Mã: `src/kinship.ts`, `src/KinshipDialog.tsx`; hàng công cụ ở bề rộng 801–1200 px cho nhóm nút xuống hàng riêng.
+- Kiểm thử: `tests/kinship.test.ts`, `scripts/kinship-browser-check.mjs` (thêm vào job `browser` của CI). Chi tiết: `docs/KINSHIP.md`.
+
 # Nhật ký phiên 2026-11-16 (phần sau): đề xuất thêm thành viên và tinh chỉnh giao diện (#103–#110)
 
 - **Tính năng mới, 3 PR (#107 lõi và rules, #108 giao diện thành viên, #109 giao diện quản trị viên):** thành viên thường gửi đề xuất thêm con/vợ chồng mới; đề xuất là nhật ký bất biến (`memberProposals`, không xóa, trạng thái cuối không đổi); quản trị viên trong sổ duyệt, duyệt ghi vào cây cùng một lô với nhật ký `edit-{n}` (`after.proposalId`). Chỉ Firestore rules, không Cloud Functions (production vẫn gói Spark). Chi tiết thiết kế, quyết định (giữ đề xuất vĩnh viễn; 1 đề xuất/60 giây/tài khoản trong rules, 5 chờ ép ở giao diện; "Nguồn/căn cứ" chỉ nằm trong đề xuất) và bảng đếm truy cập: `docs/MEMBER_PROPOSALS.md` và ba mục ngay dưới.
