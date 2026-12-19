@@ -56,3 +56,4 @@ jobs:
       - run: npm run test:browser:create-account
       - run: npm run test:browser:member-proposal
       - run: npm run test:browser:member-proposal-admin
+      - run: npm run test:browser:kinship
