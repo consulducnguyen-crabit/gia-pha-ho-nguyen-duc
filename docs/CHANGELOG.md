@@ -1,8 +1,12 @@
-# Xưng hô giữa hai người — 2026-12-19
+# Nhật ký phiên 2026-12-19: xưng hô giữa hai người (#112, #113)
 
-- Trang Cây gia phả (tab "Sơ đồ cây") thêm nút "Xưng hô": chọn hai người có gợi ý khi gõ, hiện "A gọi B là X, xưng Y" theo nếp miền Bắc, kèm căn cứ và ghi chú. Tính trên trình duyệt; không đổi `firestore.rules`, schema hay dữ liệu.
-- Mã: `src/kinship.ts`, `src/KinshipDialog.tsx`; hàng công cụ ở bề rộng 801–1200 px cho nhóm nút xuống hàng riêng.
-- Kiểm thử: `tests/kinship.test.ts`, `scripts/kinship-browser-check.mjs` (thêm vào job `browser` của CI). Chi tiết: `docs/KINSHIP.md`.
+- **Tính năng mới (#112):** trang Cây gia phả, tab "Sơ đồ cây", thêm nút "Xưng hô": chọn hai người có gợi ý khi gõ, hiện "A gọi B là X, xưng Y" theo nếp miền Bắc, kèm căn cứ và ghi chú. Tính trên trình duyệt từ ảnh chụp cây; không đổi `firestore.rules`, schema hay dữ liệu.
+- **Quyết định của người dùng:** chỉ làm hộp thoại ở trang Cây (bỏ phần hiện xưng hô ở trang chi tiết, không liên kết tài khoản với người trong cây); anh chị em họ xưng theo vai cha mẹ; thứ bậc anh chị em theo năm sinh, thiếu thì theo thứ tự gia phả; chồng của cô/dì chỉ gọi "Chú"; vợ khác của bố hoặc chồng khác của mẹ chỉ mô tả, không đưa từ gọi; từ 4 đời trở lên hoặc xuống gọi Cụ/Cháu kèm mô tả.
+- **Sửa sau phát hành (#113):** cảnh báo "có thể còn quan hệ xa chưa xét" chỉ hiện khi không tìm được quan hệ huyết thống hoặc vợ chồng, trường hợp quá 40 đời có câu riêng; mô tả nêu đúng bố hoặc mẹ khi đã biết giới tính; màn thấp tự cuộn tới kết quả.
+- **Mã:** `src/kinship.ts`, `src/KinshipDialog.tsx`; ở bề rộng 801–1200 px nhóm nút trên hàng công cụ xuống hàng riêng. Quy tắc và giới hạn: `docs/KINSHIP.md`; tài liệu tham chiếu: `docs/reference/xung-ho-mien-bac.md`.
+- **Kiểm thử:** emulator, dữ liệu giả: lint, typecheck, unit test (`tests/kinship.test.ts`), build, các job `browser` của CI (thêm `kinship`), `member-list`, `chi-blocks`, `tree-browser-check` đạt. Playwright trên máy chạy ở bản sao đổi cổng vì cổng 8080 bị nginx giữ. Review độc lập và QA giao diện đạt. CI trên `main` và GitHub Pages đạt.
+- **Chưa kiểm chứng:** kết quả trên dữ liệu thật; trình đọc màn hình; trình duyệt không có `showModal`.
+- **Còn mở:** thiếu năm sinh thì người được thêm trong app bị coi là vai dưới; giới tính lúc nạp có thể đoán từ tên; mục "Ngoài ra còn quan hệ" có thể thiếu quan hệ rất xa mà không cảnh báo; vợ chồng cưới trong họ vẫn thấy từ gọi huyết thống ở mục "Ngoài ra còn quan hệ".
 
 # Nhật ký phiên 2026-11-16 (phần sau): đề xuất thêm thành viên và tinh chỉnh giao diện (#103–#110)
 
