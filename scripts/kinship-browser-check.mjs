@@ -217,6 +217,14 @@ try {
       });
   }
 
+  // Màn thấp: bấm xem xong thì câu trả lời được cuộn vào tầm nhìn.
+  await page.setViewportSize({ width: 360, height: 480 });
+  await submit.click();
+  await expect(result.locator(".kinship-answer")).toBeInViewport({
+    ratio: 1,
+  });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
   // Không quan hệ.
   await dialog
     .getByRole("group", { name: "Người được gọi" })

@@ -382,7 +382,8 @@ describe("dữ liệu thiếu hoặc đặc biệt", () => {
     expect(2 ** 19).toBeGreaterThan(MAX_PATHS);
     expect(kinship(i, "a20", "a19")!.primary.call).toBe("Bố");
     expect(kinship(i, "a20", "b20")).not.toBeNull();
-    expect(main("a20", "a0", i).notes.join()).toContain("chưa xét");
+    // Đã có quan hệ huyết thống (đường ngắn được giữ trước) thì không cảnh báo thừa.
+    expect(main("a20", "a0", i).notes.join()).not.toContain("chưa xét");
   });
   it("trùng tên thì kèm đời", () => {
     const i = build([
@@ -448,7 +449,15 @@ describe("phản hồi review vòng 1", () => {
       lines.push(P(`a${n}`, "M"), `K|a${n - 1}|-|a${n}`);
     const r = main("a45", "a0", build(lines));
     expect(r.call).toBeNull();
+    expect(r.notes.join()).toContain("hơn 40 đời");
     expect(r.notes.join()).toContain("chưa xét");
+    // Quan hệ gần trong cùng cây sâu thì không kèm cảnh báo.
+    expect(main("a45", "a44", build(lines)).notes).toEqual([]);
+  });
+  it("mô tả cha/mẹ kế nêu đúng bố hoặc mẹ khi đã biết giới tính", () => {
+    const text = JSON.stringify(kinship(idx, "vo", "ke"));
+    expect(text).not.toContain("cha/mẹ");
+    expect(text).toContain("bố của Giả toi");
   });
   it("ghi chú thứ bậc chỉ xuất hiện một lần", () => {
     const i = build([P("b", "M"), P("x", "M"), P("y", "M"), "K|b|-|x,y"]);

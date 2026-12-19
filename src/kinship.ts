@@ -64,6 +64,7 @@ const NOTE_ADOPT = "Tính theo quan hệ con nuôi (như con đẻ).";
 const NOTE_SEX = "Chưa rõ giới tính nên nêu cả hai cách gọi.";
 const NOTE_CUT =
   "Gia phả có quá nhiều đường nối: có thể còn quan hệ xa chưa xét.";
+const NOTE_DEPTH = `Chỉ xét tới ${MAX_DEPTH} đời: nếu gia phả có hơn ${MAX_DEPTH} đời nối nhau thì có thể còn quan hệ xa chưa xét.`;
 
 const lower = (s: string) => s.toLocaleLowerCase("vi");
 const unique = <T>(list: T[]) => [...new Set(list)];
@@ -82,7 +83,7 @@ function context(index: TreeIndex) {
 
   const memo = new Map<string, Map<string, Path[]>>();
   // Đã phải bỏ bớt đường (trần MAX_PATHS hoặc MAX_DEPTH) thì phải báo người dùng.
-  const cut = { any: false };
+  const cut = { depth: false, paths: false };
   // BFS nên đường ngắn được giữ trước; trần tính theo từng tổ tiên (cưới trong họ làm số đường tăng rất nhanh).
   function ancestors(id: string): Map<string, Path[]> {
     const known = memo.get(id);
@@ -94,8 +95,12 @@ function context(index: TreeIndex) {
       for (const p of index.parents(path.ids[path.ids.length - 1])) {
         if (path.ids.includes(p.id)) continue;
         const used = count.get(p.id) ?? 0;
-        if (path.roles.length >= MAX_DEPTH || used >= MAX_PATHS) {
-          cut.any = true;
+        if (path.roles.length >= MAX_DEPTH) {
+          cut.depth = true;
+          continue;
+        }
+        if (used >= MAX_PATHS) {
+          cut.paths = true;
           continue;
         }
         count.set(p.id, used + 1);
@@ -371,6 +376,9 @@ function spouseTerm(term: string): string {
 const spouseWord = (sex: Sex) =>
   sex === "M" ? "chồng" : sex === "F" ? "vợ" : "vợ/chồng";
 
+const parentWord = (sex: Sex) =>
+  sex === "M" ? "bố" : sex === "F" ? "mẹ" : "cha/mẹ";
+
 export function kinship(
   index: TreeIndex,
   a: string,
@@ -472,7 +480,7 @@ export function kinship(
         if (ctx.isParent(a, b)) continue;
         describe(
           oneStep(r),
-          `${label(b)} là con của ${label(s)}, ${spouseWord(ctx.sexOf(s))} của ${label(a)} (gia phả không ghi ${label(a)} là cha/mẹ).`,
+          `${label(b)} là con của ${label(s)}, ${spouseWord(ctx.sexOf(s))} của ${label(a)} (gia phả không ghi ${label(a)} là ${parentWord(ctx.sexOf(a))}).`,
           chain,
           r.notes,
         );
@@ -511,7 +519,7 @@ export function kinship(
           // Cha/mẹ–con riêng của một bên: không suy ra từ gọi.
           describe(
             rank,
-            `${label(b)} là ${spouseWord(ctx.sexOf(b))} của ${label(t)}, ${r.up ? "cha/mẹ" : "con"} của ${label(s)} (${spouseWord(ctx.sexOf(s))} của ${label(a)}).`,
+            `${label(b)} là ${spouseWord(ctx.sexOf(b))} của ${label(t)}, ${r.up ? parentWord(ctx.sexOf(t)) : "con"} của ${label(s)} (${spouseWord(ctx.sexOf(s))} của ${label(a)}).`,
             chain,
             r.notes,
           );
@@ -560,7 +568,8 @@ export function kinship(
     if (k.call) calls.add(k.call);
     return true;
   });
-  if (!list.length && !ctx.cut.any) return null;
+  const cut = ctx.cut.depth || ctx.cut.paths;
+  if (!list.length && !cut) return null;
   if (!list.length)
     list.push({
       rank: [],
@@ -570,8 +579,14 @@ export function kinship(
       notes: [],
       chain: "",
     });
-  if (ctx.cut.any)
-    list[0] = { ...list[0], notes: [...list[0].notes, NOTE_CUT] };
+  // BFS giữ đường ngắn trước nên quan hệ chính đã tìm được là huyết thống (rank <= 1) không bị ảnh hưởng.
+  if (cut && !(list[0].rank.length && list[0].rank[0] <= 1)) {
+    const why = [
+      ...(ctx.cut.depth ? [NOTE_DEPTH] : []),
+      ...(ctx.cut.paths ? [NOTE_CUT] : []),
+    ];
+    list[0] = { ...list[0], notes: [...list[0].notes, ...why] };
+  }
   const strip = (k: Candidate): Kin => ({
     call: k.call,
     self: k.self,

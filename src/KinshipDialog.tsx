@@ -262,6 +262,7 @@ export function KinshipDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const answer = useRef<HTMLDivElement>(null);
   const [modal] = useState(
     () =>
       typeof HTMLDialogElement !== "undefined" &&
@@ -279,6 +280,10 @@ export function KinshipDialog({
     // showModal tự focus nút "Đóng"; chuyển vào ô đầu (autoFocus chạy lúc hộp còn ẩn nên vô hiệu).
     dialog.current.querySelector("input")?.focus();
   }, [modal]);
+  // Màn thấp: câu trả lời nằm dưới mép hộp thoại, cuộn vừa đủ để thấy kết quả.
+  useEffect(() => {
+    if (result) answer.current?.scrollIntoView({ block: "nearest" });
+  }, [result]);
   const pick =
     (set: (p: SnapPerson | null) => void) => (p: SnapPerson | null) => {
       set(p);
@@ -336,7 +341,7 @@ export function KinshipDialog({
           Xem cách xưng hô
         </button>
       </form>
-      <div role="status" className="kinship-result">
+      <div ref={answer} role="status" className="kinship-result">
         {result && <Result result={result} />}
       </div>
     </>
