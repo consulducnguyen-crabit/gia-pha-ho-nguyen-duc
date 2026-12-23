@@ -534,12 +534,13 @@ describe("căn cứ ngắn gọn theo đời cha", () => {
     "Bố của Giả Việt Đạt là Giả Đức Tài, bố của Giả Đức Quyết là Giả Đức Quý. " +
     "Ông Tài và ông Quý là anh em họ cùng đời, đều là cháu 4 đời của Cụ Cao Tổ. " +
     "Ông Tài thuộc Chi II, ông Quý thuộc Chi III là chi dưới, nên ông Tài là vai anh, ông Quý là vai em. " +
-    "Vì vậy Giả Việt Đạt là anh họ xa của Giả Đức Quyết";
+    "Vì vậy Giả Việt Đạt là anh họ của Giả Đức Quyết";
 
   it("khác chi: nêu hai người cha và thứ bậc chi, không liệt kê các đời giữa", () => {
     const r = main("a5", "b5", tree("II", "III"));
     expect(r.chain).toBe(expected);
     expect(r.call).toBe("Em");
+    expect(r.description).toBe("em họ"); // không dùng "họ xa"
     expect(r.notes).toEqual([]);
   });
   it("thứ bậc chi thắng thứ tự khai trong gia phả", () => {

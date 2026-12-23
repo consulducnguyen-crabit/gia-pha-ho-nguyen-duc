@@ -2,6 +2,7 @@
 
 - Đoạn "Căn cứ" không còn liệt kê từng đời; chỉ nêu bố/mẹ của hai người, quan hệ giữa hai người cha/mẹ, ai vai trên và vì sao, rồi kết luận.
 - Thứ bậc chi theo người dùng: Chi I trên Chi II trên Chi III, dùng khi hai nhánh thuộc hai chi đánh số khác nhau (ưu tiên hơn năm sinh và thứ tự khai).
+- Bỏ chữ "xa" trong tên quan hệ: "anh họ xa" thành "anh họ".
 - Mã: `src/kinship.ts`; quy tắc: `docs/KINSHIP.md`. Không đổi rules, schema hay dữ liệu.
 
 # Nhật ký phiên 2026-12-19: xưng hô giữa hai người (#112, #113)
