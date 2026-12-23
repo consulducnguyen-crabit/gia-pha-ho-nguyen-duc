@@ -10,10 +10,22 @@ Mã: `src/kinship.ts` (hàm thuần), `src/KinshipDialog.tsx`. Kiểm thử: `te
 - Huyết thống: lên tổ tiên chung gần nhất của từng đường (sâu tối đa 40, tối đa 8 đường tới mỗi tổ tiên).
 - Anh chị em họ, bác/chú/cậu/cô/dì: theo **vai** của hai người con của tổ tiên chung, không theo tuổi của hai người được hỏi.
 - Hàng ông bà: mô tả "ông chú/bà cô" hay "ông cậu/bà dì" theo giới của ông/bà nối (em của bà nội là ông cậu), còn "bên nội/ngoại" theo cạnh đầu.
-- Vai trên/dưới: năm sinh nếu cả hai có, khác nhau và không bị cờ "mâu thuẫn năm sinh"; nếu không thì theo thứ tự trong gia phả (kèm ghi chú). Thứ tự ở cha và mẹ trái nhau thì ghi "Bác hoặc Chú".
+- Hai nhánh thuộc hai chi đánh số khác nhau (tên bắt đầu bằng "Chi I", "Chi 2"...): theo thứ bậc chi, **Chi I trên Chi II trên Chi III** (người dùng nêu 2026-12-23), kể cả khi năm sinh hoặc thứ tự khai khác. Chi lấy ở người con của tổ tiên chung (đứng đầu nhánh), và chỉ so khi tổ tiên chung là người trong dòng chưa thuộc chi nào; người đứng đầu nhánh chưa ghi chi thì không so chi. Nhánh hợp nhất hoặc chi không đánh số không có thứ bậc, dùng quy tắc dưới.
+- Vai trên/dưới trong các trường hợp còn lại: năm sinh nếu cả hai có, khác nhau và không bị cờ "mâu thuẫn năm sinh"; nếu không thì theo thứ tự trong gia phả (kèm ghi chú). Thứ tự ở cha và mẹ trái nhau thì ghi "Bác hoặc Chú".
 - Con nuôi tính như con đẻ, có ghi chú.
 - Qua hôn nhân: tối đa một bước vợ/chồng ở mỗi đầu. Chồng của cô hoặc dì gọi là **Chú** (không dùng "Dượng"). Vợ/chồng của bố/mẹ mà không phải cha/mẹ của người gọi (chỉ ghi là "khác" khi người gọi đã có mẹ/bố còn lại trong gia phả, nếu không thì ghi "gia phả chưa ghi mẹ/bố"), con riêng của vợ/chồng, vợ chồng và ông bà thông gia: **chỉ mô tả**, không đưa từ gọi.
 - Nhiều đường quan hệ: trực hệ, rồi huyết thống gần, nội trước ngoại, đẻ trước nuôi, một bước hôn nhân, hai bước, thông gia. Hiện quan hệ chính và tối đa 4 quan hệ khác.
+
+## Đoạn "Căn cứ"
+
+Viết ngắn, lấy đời cha/mẹ làm trọng tâm (`explain` trong `src/kinship.ts`), không liệt kê từng đời ở giữa:
+
+1. Bố/mẹ của hai người là ai (chênh đời thì lên tới người cùng đời với người kia).
+2. Hai người đó là anh em ruột hay họ, là cháu mấy đời của tổ tiên chung ("cháu N đời" = N bước cha/mẹ–con).
+3. Ai vai trên và vì sao: thứ bậc chi, năm sinh, hoặc vai của hai người đứng đầu nhánh.
+4. Kết luận nói từ người vai trên.
+
+Trực hệ và chênh từ 3 đời trở lên chỉ nêu bố/mẹ và số đời. Chữ "(chưa rõ tên)" được lược trong đoạn này. Chi không có trong ảnh chụp thì không nêu.
 
 ## Giới hạn
 
