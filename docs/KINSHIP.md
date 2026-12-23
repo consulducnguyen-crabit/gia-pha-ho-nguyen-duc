@@ -8,6 +8,7 @@ Mã: `src/kinship.ts` (hàm thuần), `src/KinshipDialog.tsx`. Kiểm thử: `te
 
 - Đời đo bằng số bước cha/mẹ–con, không dùng trường "đời". Bên nội/ngoại theo cạnh đầu từ người gọi (bố hay mẹ), không suy từ họ tên.
 - Huyết thống: lên tổ tiên chung gần nhất của từng đường (sâu tối đa 40, tối đa 8 đường tới mỗi tổ tiên).
+- Anh chị em họ ở mọi độ xa đều gọi là "họ", không ghi "họ xa" (người dùng yêu cầu 2026-12-23).
 - Anh chị em họ, bác/chú/cậu/cô/dì: theo **vai** của hai người con của tổ tiên chung, không theo tuổi của hai người được hỏi.
 - Hàng ông bà: mô tả "ông chú/bà cô" hay "ông cậu/bà dì" theo giới của ông/bà nối (em của bà nội là ông cậu), còn "bên nội/ngoại" theo cạnh đầu.
 - Hai nhánh thuộc hai chi đánh số khác nhau (tên bắt đầu bằng "Chi I", "Chi 2"...): theo thứ bậc chi, **Chi I trên Chi II trên Chi III** (người dùng nêu 2026-12-23), kể cả khi năm sinh hoặc thứ tự khai khác. Chi lấy ở người con của tổ tiên chung (đứng đầu nhánh), và chỉ so khi tổ tiên chung là người trong dòng chưa thuộc chi nào; người đứng đầu nhánh chưa ghi chi thì không so chi. Nhánh hợp nhất hoặc chi không đánh số không có thứ bậc, dùng quy tắc dưới.

@@ -299,7 +299,7 @@ function classify(
   if (k === 0) {
     const older = bySex("Anh", "Chị");
     const term = bUp === null ? `${older} hoặc Em` : bUp ? older : "Em";
-    const kind = dA === 1 ? siblingKind(ctx, a, b) : dA >= 3 ? "họ xa" : "họ";
+    const kind = dA === 1 ? siblingKind(ctx, a, b) : "họ";
     return done(term, `${lower(term)} ${kind}`);
   }
   const noi = pa.roles[0] === "FATHER";
