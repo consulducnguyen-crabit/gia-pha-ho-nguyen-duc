@@ -505,3 +505,163 @@ describe("phản hồi review vòng 1", () => {
     expect(x + y).not.toMatch(/k[12]/);
   });
 });
+
+describe("căn cứ ngắn gọn theo đời cha", () => {
+  // Hai nhánh 6 đời từ thủy tổ: nhánh a (khai trước) và nhánh b.
+  const Q = (id: string, name: string, chi = "", born = "") =>
+    `P|${id}|${name}|M|CLAN||${chi}|${born && `b=${born}`}|`;
+  const tree = (chiA: string, chiB: string, order = "a1,b1") =>
+    build([
+      Q("to", "Cụ Cao Tổ (chưa rõ tên)"),
+      Q("a1", "Giả Đức Dần", chiA),
+      Q("a2", "Giả Đức Trung", chiA),
+      Q("a3", "Giả Đức Nhàn", chiA),
+      Q("a4", "Giả Đức Tài", chiA),
+      Q("a5", "Giả Việt Đạt", chiA),
+      Q("b1", "Cụ Trưởng Chi III (chưa rõ tên)", chiB),
+      Q("b2", "Giả Đức Hòa", chiB),
+      Q("b3", "Giả Đức Thi", chiB),
+      Q("b4", "Giả Đức Quý", chiB),
+      Q("b5", "Giả Đức Quyết", chiB),
+      `K|to|-|${order}`,
+      ...["a", "b"].flatMap((x) =>
+        [1, 2, 3, 4].map((n) => `K|${x}${n}|-|${x}${n + 1}`),
+      ),
+      ...(chiA ? [`B|${chiA}|Chi ${chiA}|a1||`] : []),
+      ...(chiB ? [`B|${chiB}|Chi ${chiB}|b1||`] : []),
+    ]);
+  const expected =
+    "Bố của Giả Việt Đạt là Giả Đức Tài, bố của Giả Đức Quyết là Giả Đức Quý. " +
+    "Ông Tài và ông Quý là anh em họ cùng đời, đều là cháu 4 đời của Cụ Cao Tổ. " +
+    "Ông Tài thuộc Chi II, ông Quý thuộc Chi III là chi dưới, nên ông Tài là vai anh, ông Quý là vai em. " +
+    "Vì vậy Giả Việt Đạt là anh họ xa của Giả Đức Quyết";
+
+  it("khác chi: nêu hai người cha và thứ bậc chi, không liệt kê các đời giữa", () => {
+    const r = main("a5", "b5", tree("II", "III"));
+    expect(r.chain).toBe(expected);
+    expect(r.call).toBe("Em");
+    expect(r.notes).toEqual([]);
+  });
+  it("thứ bậc chi thắng thứ tự khai trong gia phả", () => {
+    const i = tree("II", "III", "b1,a1");
+    expect(calls("a5", "b5", i)).toEqual(["Em", "Anh"]);
+    expect(calls("b5", "a5", i)).toEqual(["Anh", "Em"]);
+    expect(main("a5", "b5", i).chain).toBe(expected);
+  });
+  it("chi không đánh số hoặc thiếu chi thì không tự gán thứ bậc chi", () => {
+    for (const i of [tree("HN", "III"), tree("", "III")]) {
+      const r = main("a5", "b5", i);
+      expect(r.chain).toContain(
+        "Giả Đức Dần (nhánh ông Tài) là anh của Cụ Trưởng Chi III (nhánh ông Quý)",
+      );
+      expect(r.chain).not.toContain("thuộc Chi");
+      expect(r.notes.join()).toContain("thứ tự trong gia phả");
+    }
+  });
+  it.each([
+    ["toi", "bo", "Bố của Giả toi là Giả bo"],
+    ["toi", "onn", "Mẹ của Giả toi là Giả me, bố của bà me là Giả onn"],
+    ["toi", "ky", "Bố của Giả toi là Giả bo. Ông bo là cháu 3 đời của Giả ky"],
+    [
+      "toi",
+      "chu",
+      "Bố của Giả toi là Giả bo. Ông bo và Giả chu là anh em ruột, đều là con của Giả ong. " +
+        "Ông bo sinh năm 1950, Giả chu sinh năm 1955, nên ông bo là vai anh, Giả chu là vai em. " +
+        "Vì vậy Giả chu là chú của Giả toi",
+    ],
+    [
+      "toi",
+      "em",
+      "Giả toi và Giả em là anh chị em ruột, đều là con của Giả bo. " +
+        "Giả toi sinh năm 1978, Giả em sinh năm 1982, nên Giả toi là vai anh, Giả em là vai em",
+    ],
+  ])("%s → %s", (a, b, chain) => {
+    expect(main(a, b).chain).toBe(chain);
+  });
+  it("con của con gái: chi được ghi cho đúng người, không gán cho người ngoại", () => {
+    const i = build([
+      Q("to", "Cụ Giả Tổ"),
+      "P|h|Giả Thị Hương|F|CLAN||I||",
+      Q("k", "Giả Văn Khôi", "II"),
+      "P|s|Trần Văn Sơn|M|EXTERNAL||||",
+      "P|t|Trần Văn Tâm|M|EXTERNAL||||",
+      Q("m", "Giả Văn Minh", "II"),
+      Q("p", "Giả Văn Phú", "II"),
+      "K|to|-|h,k",
+      "K|-|h|s",
+      "K|s|-|t",
+      "K|k|-|m",
+      "K|m|-|p",
+      "B|I|Chi I|h||",
+      "B|II|Chi II|k||",
+    ]);
+    expect(main("t", "p", i).chain).toContain(
+      "Giả Thị Hương (nhánh ông Sơn) thuộc Chi I, ông Minh thuộc Chi II là chi dưới",
+    );
+  });
+  it("chi ghi ở đời dưới không đổi vai của hai anh em đứng trên", () => {
+    const i = build([
+      Q("to", "Cụ Giả Tổ"),
+      Q("x", "Giả Văn Cả", "", "1900"),
+      Q("y", "Giả Văn Hai", "", "1910"),
+      Q("x1", "Giả Văn Ba", "III"),
+      Q("y1", "Giả Văn Tư", "II"),
+      "K|to|-|x,y",
+      "K|x|-|x1",
+      "K|y|-|y1",
+      "B|II|Chi II|y1||",
+      "B|III|Chi III|x1||",
+    ]);
+    expect(calls("x", "y", i)).toEqual(["Em", "Anh"]);
+    expect(calls("x1", "y1", i)).toEqual(["Em", "Anh"]);
+  });
+  it("chi con trong một chi: đường qua mẹ không cho thứ bậc ngược", () => {
+    const i = build([
+      Q("cha", "Giả Văn Cha", "II"),
+      "P|me|Lê Thị Mẹ|F|SPOUSE||||",
+      Q("x", "Giả Văn Phúc", "II", "1950"),
+      Q("y", "Giả Văn Quang", "I", "1955"),
+      "K|cha|me|x,y",
+      "B|I|Chi I|y||",
+      "B|II|Chi II|cha||",
+    ]);
+    const r = kinship(i, "x", "y")!;
+    expect(r.primary.call).toBe("Em");
+    expect(r.others).toEqual([]);
+  });
+  it("hai người cha trùng tên, con nuôi, và chồng cô trùng tên với bố", () => {
+    const i = build([
+      Q("o", "Giả Văn Ông"),
+      Q("b1", "Giả Văn Bình", "", "1950"),
+      Q("b2", "Giả Văn Bình", "", "1955"),
+      Q("n", "Giả Văn Nuôi", "", "1960"),
+      Q("a", "Giả Văn An"),
+      Q("e", "Giả Văn Em"),
+      "P|hoa|Giả Thị Hoa|F|CLAN|||b=1965|",
+      "P|r|Lê Văn Bình|M|SPOUSE||||",
+      "K|o|-|b1,b2,n:A,hoa",
+      "K|b1|-|a",
+      "K|b2|-|e",
+      "U|r|hoa",
+    ]);
+    expect(main("a", "e", i).chain).toContain(
+      "Bố của Giả Văn An và bố của Giả Văn Em là anh em cùng cha",
+    );
+    expect(main("a", "n", i).chain).toContain(
+      "Ông Bình và Giả Văn Nuôi là anh em, đều là con của Giả Văn Ông",
+    );
+    expect(main("r", "a", i).chain).not.toMatch(/ông Bình/i);
+  });
+  it("mọi cặp: căn cứ luôn có và không có phần thiếu", () => {
+    const ids = [...idx.snapshot.persons.keys()];
+    for (const a of ids)
+      for (const b of ids) {
+        const r = kinship(idx, a, b);
+        if (!r) continue;
+        for (const k of [r.primary, ...r.others]) {
+          expect(k.chain, `${a}-${b}`).toBeTruthy();
+          expect(k.chain, `${a}-${b}`).not.toMatch(/undefined|null|;|\.\.|\.$/);
+        }
+      }
+  });
+});

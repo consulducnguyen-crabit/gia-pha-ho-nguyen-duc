@@ -192,7 +192,9 @@ try {
   await expect(result).toContainText(
     "Giả Văn An gọi Giả Văn Đức là Chú, xưng Cháu.",
   );
-  await expect(result).toContainText("Căn cứ:");
+  await expect(result).toContainText(
+    "Căn cứ: Bố của Giả Văn An là Giả Văn Bình. Ông Bình và Giả Văn Đức là anh em cùng cha, đều là con của Cụ Giả Thủy Tổ. Ông Bình sinh năm 1950, Giả Văn Đức sinh năm 1955, nên ông Bình là vai anh, Giả Văn Đức là vai em. Vì vậy Giả Văn Đức là chú của Giả Văn An.",
+  );
   await expect(result).toContainText("ưu tiên nếp nhà");
   expect(page.url()).toMatch(/#\/tree$/); // không đưa tên/id vào URL
 

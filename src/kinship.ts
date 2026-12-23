@@ -22,7 +22,7 @@ export interface Kin {
   /** B là gì đối với A. Khi call = null đây là cả câu trả lời. */
   description: string;
   notes: string[];
-  /** Căn cứ: đường quan hệ viết bằng họ tên. */
+  /** Căn cứ: đoạn giải thích ngắn, lấy quan hệ của đời cha/mẹ làm trọng tâm (không có dấu chấm cuối). */
   chain: string;
 }
 export interface KinResult {
@@ -119,9 +119,61 @@ function context(index: TreeIndex) {
     memo.set(id, out);
     return out;
   }
-  return { index, persons, sexOf, isParent, ancestors, cut };
+  // Hai người được hỏi và vợ/chồng của họ: được nêu trong căn cứ nên phải tránh gọi tắt trùng tên.
+  const named: string[] = [];
+  return { index, persons, sexOf, isParent, ancestors, cut, named };
 }
 type Ctx = ReturnType<typeof context>;
+
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
+/** Thứ bậc của chi đánh số ("Chi I", "Chi 2"...); chi có tên khác (nhánh hợp nhất...) không có thứ bậc. */
+function chiRank(name: string): number | null {
+  const code = /^Chi\s+([IVX]+|\d+)(?=\s|$)/i.exec(name.trim())?.[1];
+  if (!code) return null;
+  if (/^\d+$/.test(code)) return Number(code);
+  const at = ROMAN.indexOf(code.toUpperCase());
+  return at < 0 ? null : at + 1;
+}
+/**
+ * Chi của nhánh: chi ghi ở người con của tổ tiên chung (đứng đầu nhánh). null khi người đó chưa ghi chi,
+ * chi không đánh số, hoặc tổ tiên chung đã thuộc một chi / không phải người trong dòng (hai nhánh cùng chi).
+ */
+function chiOf(ctx: Ctx, path: Path): { name: string; rank: number } | null {
+  const top = path.ids.length - 1;
+  const common = ctx.persons.get(path.ids[top])!;
+  if (common.branch !== null || common.category !== "CLAN") return null;
+  const code = ctx.persons.get(path.ids[top - 1])!.branch;
+  const name = ctx.index.snapshot.branches.find((b) => b.code === code)?.name;
+  const rank = name ? chiRank(name) : null;
+  return name && rank !== null ? { name, rank } : null;
+}
+
+interface Rank {
+  first: boolean | null;
+  note: string | null;
+  basis: "chi" | "year" | "order" | null;
+}
+/**
+ * So vai hai nhánh px, py từ cùng một tổ tiên chung: nhánh px có ở vai trên không. null = không xác định được.
+ * Khác chi thì theo thứ bậc chi (Chi I > Chi II > Chi III); còn lại so hai người con của tổ tiên chung.
+ */
+function seniorBranch(
+  ctx: Ctx,
+  px: Path,
+  py: Path,
+  label: (id: string) => string,
+): Rank {
+  const cx = chiOf(ctx, px);
+  const cy = chiOf(ctx, py);
+  if (cx && cy && cx.rank !== cy.rank)
+    return { first: cx.rank < cy.rank, note: null, basis: "chi" };
+  return senior(
+    ctx,
+    px.ids[px.ids.length - 2],
+    py.ids[py.ids.length - 2],
+    label,
+  );
+}
 
 /**
  * Trong hai con x, y của cùng cha/mẹ: x có ở vai trên y không. null = không xác định được.
@@ -132,7 +184,7 @@ function senior(
   x: string,
   y: string,
   label: (id: string) => string,
-): { first: boolean | null; note: string | null } {
+): Rank {
   const px = ctx.persons.get(x)!;
   const py = ctx.persons.get(y)!;
   if (
@@ -142,7 +194,11 @@ function senior(
     !px.flags.includes("BIRTH_CONFLICT") &&
     !py.flags.includes("BIRTH_CONFLICT")
   )
-    return { first: px.birthYear < py.birthYear, note: null };
+    return {
+      first: px.birthYear < py.birthYear,
+      note: null,
+      basis: "year",
+    };
   // Xét thứ tự ở mọi cha/mẹ chung; hai danh sách trái nhau thì không đoán.
   const votes = unique(
     ctx.index.parents(x).flatMap((p) => {
@@ -156,9 +212,11 @@ function senior(
     return {
       first: null,
       note: `Chưa xác định được ai vai trên giữa ${pair}; hãy bổ sung năm sinh.`,
+      basis: null,
     };
   return {
     first: votes[0],
+    basis: "order",
     note: `Thứ bậc giữa ${pair} lấy theo thứ tự trong gia phả; có thể chưa đúng nếu người này được bổ sung sau, hãy bổ sung năm sinh.`,
   };
 }
@@ -234,9 +292,7 @@ function classify(
     );
 
   // Cùng tổ tiên C: so vai của hai người con của C ở hai nhánh, không so tuổi của A và B.
-  const cA = pa.ids[dA - 1];
-  const cB = pb.ids[dB - 1];
-  const rank = senior(ctx, cB, cA, label);
+  const rank = seniorBranch(ctx, pb, pa, label);
   if (rank.note) notes.push(rank.note);
   const bUp = rank.first;
 
@@ -278,6 +334,180 @@ function classify(
   return done("Cụ", `cụ trong họ, cách ${k} đời`);
 }
 
+const sentence = (s: string) =>
+  s.charAt(0).toLocaleUpperCase("vi") + s.slice(1);
+const cap = (parts: string[]) => parts.map(sentence).join(". ");
+
+/**
+ * Căn cứ của một cặp đường lên cùng tổ tiên C: nêu cha/mẹ của hai người, quan hệ giữa hai người cha/mẹ đó,
+ * ai vai trên và vì sao. Không liệt kê từng đời ở giữa.
+ */
+function explain(
+  ctx: Ctx,
+  pa: Path,
+  pb: Path,
+  fullLabel: (id: string) => string,
+): string {
+  // Viết từ phía người ở đời dưới (hoặc cùng đời): low cách C nhiều bước hơn hoặc bằng high.
+  const swap = pa.roles.length < pb.roles.length;
+  const [low, high] = swap ? [pb, pa] : [pa, pb];
+  const n = low.roles.length;
+  const m = high.roles.length;
+  const gap = n - m;
+  const shown = unique([
+    ...low.ids.slice(0, 3),
+    ...high.ids.slice(0, 2),
+    low.ids[n],
+    ...(n ? [low.ids[n - 1]] : []),
+    ...(m ? [high.ids[m - 1]] : []),
+  ]);
+  const plainName = (id: string) =>
+    fullLabel(id).replace(/\s*\(chưa rõ tên\)/i, "") || fullLabel(id);
+  // Trùng họ tên với người khác trong đoạn thì kèm đời.
+  const label = (id: string) => {
+    const name = plainName(id);
+    const generation = ctx.persons.get(id)!.generation;
+    const twin = shown.some((x) => x !== id && plainName(x) === name);
+    return twin && generation !== null && !/\(đời \d+\)$/.test(name)
+      ? `${name} (đời ${generation})`
+      : name;
+  };
+  const common = label(low.ids[n]);
+
+  // Cha/mẹ đã nêu đủ họ tên thì câu sau gọi gọn "ông Toàn"; trùng tên với người khác trong đoạn thì giữ đủ.
+  const given = (id: string) => plainName(id).split(" ").pop()!;
+  const named = unique([...shown, ...ctx.named]);
+  const short = (id: string) => {
+    const sex = ctx.sexOf(id);
+    const plain = /^\p{L}+(\s\p{L}+)+$/u.test(label(id));
+    const clash = named.some((x) => x !== id && given(x) === given(id));
+    return sex && plain && !clash && !/^cụ\s/i.test(label(id))
+      ? `${sex === "M" ? "ông" : "bà"} ${given(id)}`
+      : label(id);
+  };
+  const parentOf = (path: Path, i: number, child: string) =>
+    `${path.roles[i] === "FATHER" ? "bố" : "mẹ"} của ${child} là ${label(path.ids[i + 1])}`;
+  /** ids[i] là gì của C. */
+  const descent = (path: Path, i: number) => {
+    const steps = path.roles.length - i;
+    if (steps === 1) return "con";
+    if (steps === 2)
+      return `cháu ${path.roles[i] === "FATHER" ? "nội" : "ngoại"}`;
+    return `cháu ${steps} đời`;
+  };
+
+  if (m === 0) {
+    // Trực hệ.
+    const first = parentOf(low, 0, label(low.ids[0]));
+    if (n === 1) return sentence(first);
+    if (n === 2)
+      return sentence(`${first}, ${parentOf(low, 1, short(low.ids[1]))}`);
+    return cap([
+      first,
+      `${short(low.ids[1])} là ${descent(low, 1)} của ${common}`,
+    ]);
+  }
+  if (gap >= 3)
+    return cap([
+      parentOf(low, 0, label(low.ids[0])),
+      `${short(low.ids[1])} là ${descent(low, 1)} của ${common}, ${label(high.ids[0])} là ${descent(high, 0)} của ${common}, nên ${label(high.ids[0])} trên ${label(low.ids[0])} ${gap} đời`,
+    ]);
+
+  // Hai người cùng đời để so: cha/mẹ của cả hai, hoặc cha/mẹ (ông/bà) của người đời dưới với chính người đời trên.
+  const i = gap || (n > 1 ? 1 : 0);
+  const j = gap ? 0 : i;
+  const x = low.ids[i];
+  const y = high.ids[j];
+  // Hai người để so trùng cả tên lẫn đời: gọi theo con ("bố của An") để phân biệt.
+  const sameLabel = label(x) === label(y);
+  const refer = (path: Path, at: number) =>
+    !at
+      ? label(path.ids[0])
+      : sameLabel
+        ? `${path.roles[at - 1] === "FATHER" ? "bố" : "mẹ"} của ${label(path.ids[at - 1])}`
+        : short(path.ids[at]);
+  const nameX = refer(low, i);
+  const nameY = refer(high, j);
+  const parts: string[] = [];
+  if (gap === 2)
+    parts.push(
+      `${parentOf(low, 0, label(low.ids[0]))}, ${parentOf(low, 1, short(low.ids[1]))}`,
+    );
+  else if (i)
+    parts.push(
+      [
+        parentOf(low, 0, label(low.ids[0])),
+        ...(j ? [parentOf(high, 0, label(high.ids[0]))] : []),
+      ].join(", "),
+    );
+
+  const sx = ctx.sexOf(x);
+  const sy = ctx.sexOf(y);
+  const peers =
+    sx && sx === sy ? (sx === "M" ? "anh em" : "chị em") : "anh chị em";
+  const depth = n - i;
+  const dx = descent(low, i);
+  const same = dx === descent(high, j) ? dx : "cháu";
+  const adopted = [x, y].some((id) =>
+    ctx.index.parents(id).some((p) => p.id === low.ids[n] && p.adoptive),
+  );
+  const kind =
+    depth > 1
+      ? " họ cùng đời"
+      : adopted
+        ? "" // con nuôi: không nói "ruột", ghi chú đã nêu
+        : ` ${siblingKind(ctx, x, y).split(",")[0]}`;
+  parts.push(
+    `${nameX} và ${nameY} là ${peers}${kind}, đều là ${same} của ${common}`,
+  );
+
+  const rank = seniorBranch(ctx, low, high, fullLabel);
+  if (rank.first === null) return cap(parts);
+  const elder = (id: string) => {
+    const sex = ctx.sexOf(id);
+    return sex === "M" ? "anh" : sex === "F" ? "chị" : "trên";
+  };
+  // up/down: nhánh vai trên và nhánh vai dưới.
+  const X = { path: low, id: x, name: nameX };
+  const Y = { path: high, id: y, name: nameY };
+  const [up, down] = rank.first ? [X, Y] : [Y, X];
+  const topOf = (path: Path) => path.ids[path.ids.length - 2];
+  let why: string;
+  if (rank.basis === "chi") {
+    // Chi ghi ở người đứng đầu nhánh; cha/mẹ đang xét có thể thuộc chi khác (con của con gái) thì nêu đúng người.
+    const inChi = (side: typeof X) => {
+      const head = topOf(side.path);
+      const chi = chiOf(ctx, side.path)!.name;
+      return ctx.persons.get(side.id)!.branch === ctx.persons.get(head)!.branch
+        ? `${side.name} thuộc ${chi}`
+        : `${label(head)} (nhánh ${side.name}) thuộc ${chi}`;
+    };
+    why = `${inChi(up)}, ${inChi(down)} là chi dưới`;
+  } else if (depth > 1) {
+    const u = topOf(up.path);
+    const role = elder(u) === "trên" ? "vai trên" : elder(u);
+    why = `${label(u)} (nhánh ${up.name}) là ${role} của ${label(topOf(down.path))} (nhánh ${down.name})`;
+  } else if (rank.basis === "year")
+    why = `${up.name} sinh năm ${ctx.persons.get(up.id)!.birthYear}, ${down.name} sinh năm ${ctx.persons.get(down.id)!.birthYear}`;
+  else why = `${up.name} đứng trước ${down.name} theo thứ tự trong gia phả`;
+  parts.push(
+    `${why}, nên ${up.name} là vai ${elder(up.id)}, ${down.name} là vai em`,
+  );
+
+  // Kết luận nói từ người vai trên; anh chị em ruột thì câu trên đã là kết luận.
+  if (n > 1) {
+    const [top, bottom] = gap || !rank.first ? [high, low] : [low, high];
+    const desc = classify(ctx, bottom, top, fullLabel).desc.replace(
+      /\s*\(.*\)$/,
+      "",
+    );
+    parts.push(
+      `vì vậy ${label(top.ids[0])} là ${desc} của ${label(bottom.ids[0])}`,
+    );
+  }
+  return cap(parts);
+}
+
 function bloodRelations(
   ctx: Ctx,
   a: string,
@@ -294,18 +524,6 @@ function bloodRelations(
         const forward = classify(ctx, pa, pb, label);
         const back = classify(ctx, pb, pa, label);
         const adoptive = pa.adoptive || pb.adoptive;
-        const steps = [
-          ...pa.roles.map(
-            (role, i) =>
-              `${role === "FATHER" ? "bố" : "mẹ"} của ${label(pa.ids[i])} là ${label(pa.ids[i + 1])}`,
-          ),
-          ...pb.roles
-            .map(
-              (_, i) =>
-                `${label(pb.ids[i])} là con của ${label(pb.ids[i + 1])}`,
-            )
-            .reverse(),
-        ];
         const item: Blood = {
           term: forward.term,
           back: back.term,
@@ -320,7 +538,7 @@ function bloodRelations(
           side: (pa.roles[0] ?? "FATHER") === "FATHER" ? 0 : 1,
           adoptive,
           first: pa.roles[0] ?? null,
-          chain: steps.join("; "),
+          chain: explain(ctx, pa, pb, label),
         };
         const key = `${item.term}|${item.back}|${item.desc}`;
         const old = out.get(key);
@@ -402,6 +620,7 @@ export function kinship(
     `${label(x)} là ${spouseWord(ctx.sexOf(x))} của ${label(y)}`;
   const sa = unique(index.spouses(a)).filter((s) => s !== a);
   const sb = unique(index.spouses(b)).filter((s) => s !== b);
+  ctx.named.push(a, b, ...sa, ...sb);
   const found: Candidate[] = [];
   const describe = (
     rank: number[],
@@ -429,7 +648,7 @@ export function kinship(
   for (const t of sb) {
     if (t === a) continue;
     for (const r of bloodRelations(ctx, a, t, label)) {
-      const chain = `${r.chain}; ${married(b, t)}`;
+      const chain = `${r.chain}. ${married(b, t)}`;
       if (r.up === 1 && r.down === 0) {
         if (ctx.isParent(b, a)) continue;
         // Vợ/chồng của bố/mẹ: chỉ mô tả. Chỉ nói "khác" khi A đã ghi người mẹ (hoặc bố) còn lại.
@@ -475,7 +694,7 @@ export function kinship(
   for (const s of sa) {
     if (s === b) continue;
     for (const r of bloodRelations(ctx, s, b, label)) {
-      const chain = `${married(a, s)}; ${r.chain}`;
+      const chain = `${married(a, s)}. ${r.chain}`;
       if (r.up === 0 && r.down === 1) {
         if (ctx.isParent(a, b)) continue;
         describe(
@@ -506,13 +725,13 @@ export function kinship(
         describe(
           [3, 0, 0, 0],
           `${label(a)} và ${label(b)} cùng là vợ/chồng của ${label(s)}.`,
-          `${married(a, s)}; ${married(b, s)}`,
+          `${married(a, s)}. ${married(b, s)}`,
         );
         continue;
       }
       for (const r of bloodRelations(ctx, s, t, label)) {
         const rank = [3, r.up + r.down, r.side, r.adoptive ? 1 : 0];
-        const chain = `${married(a, s)}; ${r.chain}; ${married(b, t)}`;
+        const chain = `${married(a, s)}. ${r.chain}. ${married(b, t)}`;
         if (directParent(r)) {
           // T là con ruột/nuôi của A, hoặc B là cha/mẹ của S: đã tính ở vòng một bước.
           if (ctx.isParent(a, t) || ctx.isParent(b, s)) continue;

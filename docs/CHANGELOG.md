@@ -1,3 +1,9 @@
+# Viết gọn "Căn cứ" của Xưng hô — 2026-12-23
+
+- Đoạn "Căn cứ" không còn liệt kê từng đời; chỉ nêu bố/mẹ của hai người, quan hệ giữa hai người cha/mẹ, ai vai trên và vì sao, rồi kết luận.
+- Thứ bậc chi theo người dùng: Chi I trên Chi II trên Chi III, dùng khi hai nhánh thuộc hai chi đánh số khác nhau (ưu tiên hơn năm sinh và thứ tự khai).
+- Mã: `src/kinship.ts`; quy tắc: `docs/KINSHIP.md`. Không đổi rules, schema hay dữ liệu.
+
 # Nhật ký phiên 2026-12-19: xưng hô giữa hai người (#112, #113)
 
 - **Tính năng mới (#112):** trang Cây gia phả, tab "Sơ đồ cây", thêm nút "Xưng hô": chọn hai người có gợi ý khi gõ, hiện "A gọi B là X, xưng Y" theo nếp miền Bắc, kèm căn cứ và ghi chú. Tính trên trình duyệt từ ảnh chụp cây; không đổi `firestore.rules`, schema hay dữ liệu.
